@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS articles (
     category TEXT,
     folder TEXT,
     last_modified TEXT,
+    sitemap_last_modified TEXT,
     content_hash TEXT NOT NULL,
     tombstone INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -115,6 +116,13 @@ class ArticleStore:
             if "error" not in run_columns:
                 connection.execute("ALTER TABLE freshness_runs ADD COLUMN error TEXT")
 
+            article_columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(articles)").fetchall()
+            }
+            if "sitemap_last_modified" not in article_columns:
+                connection.execute("ALTER TABLE articles ADD COLUMN sitemap_last_modified TEXT")
+
     def upsert_article(
         self,
         *,
@@ -124,31 +132,53 @@ class ArticleStore:
         category: str | None,
         folder: str | None,
         last_modified: str | None,
+        sitemap_last_modified: str | None = None,
     ) -> str:
         content_hash = hashlib.sha256(clean_text.encode("utf-8")).hexdigest()
         with self.connection() as connection:
             row = connection.execute(
-                "SELECT content_hash, tombstone FROM articles WHERE url = ?", (url,)
+                "SELECT content_hash, tombstone, sitemap_last_modified FROM articles WHERE url = ?",
+                (url,),
             ).fetchone()
-            if row and row["content_hash"] == content_hash and not row["tombstone"]:
+            unchanged = (
+                row is not None
+                and row["content_hash"] == content_hash
+                and not row["tombstone"]
+                and (
+                    sitemap_last_modified is None
+                    or row["sitemap_last_modified"] == sitemap_last_modified
+                )
+            )
+            if unchanged:
                 return "unchanged"
             change_type = "updated" if row else "added"
             connection.execute(
                 """
                 INSERT INTO articles
-                    (url, title, clean_text, category, folder, last_modified, content_hash, tombstone)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                    (url, title, clean_text, category, folder, last_modified,
+                     sitemap_last_modified, content_hash, tombstone)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 ON CONFLICT(url) DO UPDATE SET
                     title=excluded.title,
                     clean_text=excluded.clean_text,
                     category=excluded.category,
                     folder=excluded.folder,
                     last_modified=excluded.last_modified,
+                    sitemap_last_modified=excluded.sitemap_last_modified,
                     content_hash=excluded.content_hash,
                     tombstone=0,
                     updated_at=CURRENT_TIMESTAMP
                 """,
-                (url, title, clean_text, category, folder, last_modified, content_hash),
+                (
+                    url,
+                    title,
+                    clean_text,
+                    category,
+                    folder,
+                    last_modified,
+                    sitemap_last_modified,
+                    content_hash,
+                ),
             )
         return change_type
 
@@ -159,20 +189,23 @@ class ArticleStore:
         attempts: int = 0,
         error: str | None = None,
         run_id: int | None = None,
+        next_retry_at: str | None = None,
     ) -> None:
         with self.connection() as connection:
             connection.execute(
                 """
-                INSERT INTO crawl_checkpoint (url, status, attempts, last_error, run_id)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO crawl_checkpoint
+                    (url, status, attempts, last_error, run_id, next_retry_at)
+                VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(url) DO UPDATE SET
                     status=excluded.status,
                     attempts=excluded.attempts,
                     last_error=excluded.last_error,
                     run_id=excluded.run_id,
+                    next_retry_at=excluded.next_retry_at,
                     updated_at=CURRENT_TIMESTAMP
                 """,
-                (url, status, attempts, error, run_id),
+                (url, status, attempts, error, run_id, next_retry_at),
             )
 
     def checkpoint_status(self, url: str) -> str | None:

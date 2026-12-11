@@ -20,6 +20,25 @@ def test_store_tracks_added_updated_unchanged(tmp_path):
     assert store.upsert_article(**args) == "updated"
 
 
+def test_sitemap_last_modified_marks_article_updated(tmp_path):
+    store = ArticleStore(str(tmp_path / "brain.sqlite"))
+    args = {
+        "url": "https://example.com/article",
+        "title": "Test article",
+        "clean_text": "Setting: enabled",
+        "category": "Settings",
+        "folder": "Basics",
+        "last_modified": "2025-01-01T00:00:00Z",
+        "sitemap_last_modified": "2025-01-01T00:00:00Z",
+    }
+
+    assert store.upsert_article(**args) == "added"
+    assert store.upsert_article(**args) == "unchanged"
+
+    args["sitemap_last_modified"] = "2025-01-02T00:00:00Z"
+    assert store.upsert_article(**args) == "updated"
+
+
 def test_tombstones_removed_articles(tmp_path):
     store = ArticleStore(str(tmp_path / "brain.sqlite"))
     store.upsert_article(

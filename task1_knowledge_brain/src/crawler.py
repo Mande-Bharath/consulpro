@@ -1,5 +1,6 @@
 import asyncio
 import time
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
@@ -66,6 +67,63 @@ class PoliteCrawler:
             return nested
         return [url for url in urls if url]
 
+    async def read_sitemap_entries(
+        self,
+        client: httpx.AsyncClient,
+    ) -> dict[str, str | None]:
+        response = await self._get(client, self.sitemap_url)
+        root = ElementTree.fromstring(response.content)
+        entries: dict[str, str | None] = {}
+        if root.tag.rsplit("}", 1)[-1] == "sitemapindex":
+            for sitemap_element in root.iter():
+                if sitemap_element.tag.rsplit("}", 1)[-1] != "sitemap":
+                    continue
+                nested_url: str | None = None
+                for child in sitemap_element:
+                    if child.tag.rsplit("}", 1)[-1] == "loc" and child.text:
+                        nested_url = child.text.strip()
+                if nested_url:
+                    entries.update(await self.read_sitemap_url_entries(client, nested_url))
+            return entries
+
+        for url_element in root.iter():
+            if url_element.tag.rsplit("}", 1)[-1] != "url":
+                continue
+            url: str | None = None
+            last_modified: str | None = None
+            for child in url_element:
+                tag = child.tag.rsplit("}", 1)[-1]
+                if tag == "loc" and child.text:
+                    url = child.text.strip()
+                elif tag == "lastmod" and child.text:
+                    last_modified = child.text.strip()
+            if url:
+                entries[url] = last_modified
+        return entries
+
+    async def read_sitemap_url_entries(
+        self,
+        client: httpx.AsyncClient,
+        sitemap_url: str,
+    ) -> dict[str, str | None]:
+        response = await self._get(client, sitemap_url)
+        root = ElementTree.fromstring(response.content)
+        entries: dict[str, str | None] = {}
+        for url_element in root.iter():
+            if url_element.tag.rsplit("}", 1)[-1] != "url":
+                continue
+            url: str | None = None
+            last_modified: str | None = None
+            for child in url_element:
+                tag = child.tag.rsplit("}", 1)[-1]
+                if tag == "loc" and child.text:
+                    url = child.text.strip()
+                elif tag == "lastmod" and child.text:
+                    last_modified = child.text.strip()
+            if url:
+                entries[url] = last_modified
+        return entries
+
     async def read_sitemap_url(self, client: httpx.AsyncClient, sitemap_url: str) -> list[str]:
         response = await self._get(client, sitemap_url)
         root = ElementTree.fromstring(response.content)
@@ -93,7 +151,8 @@ class PoliteCrawler:
         run_id = self.store.start_freshness_run()
         async with httpx.AsyncClient(headers=headers, timeout=20.0, follow_redirects=True) as client:
             try:
-                urls = await self.read_sitemap(client)
+                sitemap_entries = await self.read_sitemap_entries(client)
+                urls = list(sitemap_entries)
             except (httpx.HTTPError, ElementTree.ParseError, RuntimeError) as error:
                 self.store.finish_freshness_run(
                     run_id,
@@ -110,7 +169,10 @@ class PoliteCrawler:
                 self.store.finish_freshness_run(run_id, added=0, updated=0, removed=0, failed=0, status="blocked")
                 return CrawlResult(run_id=run_id, status="blocked", blocked=1)
 
-            tasks = [self._fetch_article(client, url, run_id) for url in urls]
+            tasks = [
+                self._fetch_article(client, url, run_id, sitemap_entries[url])
+                for url in urls
+            ]
             results = await asyncio.gather(*tasks)
             counts = {"added": 0, "updated": 0, "unchanged": 0, "removed": 0, "failed": 0}
             for result in results:
@@ -138,7 +200,13 @@ class PoliteCrawler:
                 unchanged=counts["unchanged"],
             )
 
-    async def _fetch_article(self, client: httpx.AsyncClient, url: str, run_id: int) -> str:
+    async def _fetch_article(
+        self,
+        client: httpx.AsyncClient,
+        url: str,
+        run_id: int,
+        sitemap_last_modified: str | None,
+    ) -> str:
         self.store.set_checkpoint(url, "pending", 1, run_id=run_id)
         try:
             response = await self._get(client, url)
@@ -150,6 +218,7 @@ class PoliteCrawler:
                 category=category,
                 folder=folder,
                 last_modified=last_modified,
+                sitemap_last_modified=sitemap_last_modified,
             )
             article_id = self.store.get_article_id(url)
             chunks = [(chunk, embed_text(chunk)) for chunk in chunk_text(clean_text)]
@@ -163,6 +232,14 @@ class PoliteCrawler:
             self.store.set_checkpoint(url, "done", 1, run_id=run_id)
             return change_type
         except (httpx.HTTPError, ValueError, RuntimeError) as error:
-            attempts = 1
-            self.store.set_checkpoint(url, "failed", attempts, str(error), run_id=run_id)
+            attempts = 3
+            retry_at = (datetime.now(UTC) + timedelta(seconds=8)).isoformat()
+            self.store.set_checkpoint(
+                url,
+                "failed",
+                attempts,
+                str(error),
+                run_id=run_id,
+                next_retry_at=retry_at,
+            )
             return "failed"
