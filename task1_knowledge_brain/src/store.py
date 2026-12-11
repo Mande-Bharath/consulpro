@@ -393,8 +393,27 @@ class ArticleStore:
         with self.connection() as connection:
             rows = connection.execute("SELECT url FROM articles WHERE tombstone = 0").fetchall()
             removed = [row["url"] for row in rows if row["url"] not in active_urls]
+            article_ids = [
+                int(row["id"])
+                for row in connection.execute(
+                    "SELECT id FROM articles WHERE url IN ({})".format(
+                        ",".join("?" for _ in removed)
+                    ),
+                    tuple(removed),
+                ).fetchall()
+            ] if removed else []
             connection.executemany(
                 "UPDATE articles SET tombstone = 1, updated_at = CURRENT_TIMESTAMP WHERE url = ?",
                 [(url,) for url in removed],
             )
+            for article_id in article_ids:
+                chunk_rows = connection.execute(
+                    "SELECT id FROM chunks WHERE article_id = ?", (article_id,)
+                ).fetchall()
+                for chunk_row in chunk_rows:
+                    connection.execute(
+                        "DELETE FROM chunks_fts WHERE rowid = ?", (int(chunk_row["id"]),)
+                    )
+                connection.execute("DELETE FROM chunks WHERE article_id = ?", (article_id,))
+                connection.execute("DELETE FROM images WHERE article_id = ?", (article_id,))
         return len(removed)

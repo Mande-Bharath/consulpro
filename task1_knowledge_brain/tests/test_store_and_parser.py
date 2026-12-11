@@ -66,6 +66,40 @@ def test_tombstones_removed_articles(tmp_path):
     assert removed is not None and removed["tombstone"] == 1
 
 
+def test_removed_article_chunks_and_images_are_purged(tmp_path):
+    store = ArticleStore(str(tmp_path / "brain.sqlite"))
+    store.upsert_article(
+        url="https://example.com/remove",
+        title="Remove",
+        clean_text="Remove this",
+        category=None,
+        folder=None,
+        last_modified=None,
+    )
+    article_id = store.get_article_id("https://example.com/remove")
+    store.replace_chunks(article_id, [("Remove this", [1.0, 0.0])])
+    store.cache_image_description(
+        article_id=article_id,
+        source_url="https://example.com/remove.png",
+        image_hash="remove-hash",
+        position=1,
+        description="Removed screenshot",
+    )
+
+    assert store.tombstone_missing(set()) == 1
+
+    with store.connection() as connection:
+        chunk_count = connection.execute(
+            "SELECT COUNT(*) AS count FROM chunks WHERE article_id=?", (article_id,)
+        ).fetchone()["count"]
+        image_count = connection.execute(
+            "SELECT COUNT(*) AS count FROM images WHERE article_id=?", (article_id,)
+        ).fetchone()["count"]
+
+    assert chunk_count == 0
+    assert image_count == 0
+
+
 def test_crawl_checkpoint_tracks_run_and_error(tmp_path):
     store = ArticleStore(str(tmp_path / "brain.sqlite"))
     run_id = store.start_freshness_run()

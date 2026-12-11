@@ -39,8 +39,14 @@ app = FastAPI(
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "database": "connected"}
+def health() -> dict[str, object]:
+    runs = store.freshness()
+    last_run = runs[0] if runs else None
+    return {
+        "status": "ok",
+        "database": "connected",
+        "last_freshness_run": last_run,
+    }
 
 
 @app.post("/crawl", dependencies=[Depends(require_api_key)], response_model=CrawlResult)
