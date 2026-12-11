@@ -3,7 +3,7 @@ import { Autopilot } from "./autopilot.js";
 import { LessonStore } from "./lessons.js";
 import { OutcomeStore, FollowUpStore } from "./outcomes.js";
 import { InboxPipeline, type DraftResult } from "./pipeline.js";
-import { Task1Client } from "./task1Client.js";
+import { Task1Client, Task1UnavailableError } from "./task1Client.js";
 
 const baseUrl = process.env.TASK1_BASE_URL ?? "http://localhost:8000";
 const apiKey = process.env.TASK1_API_KEY ?? "";
@@ -83,6 +83,10 @@ export const server = createServer(async (request, response) => {
     }
     send(response, 404, { error: "Not found" });
   } catch (error) {
+    if (error instanceof Task1UnavailableError) {
+      send(response, 503, { error: "Knowledge Brain unavailable", detail: error.message });
+      return;
+    }
     send(response, 400, { error: error instanceof Error ? error.message : "Bad request" });
   }
 });

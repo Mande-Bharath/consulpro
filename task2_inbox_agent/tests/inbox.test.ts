@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import { classifyEmail } from "../src/classifier.js";
 import { Autopilot } from "../src/autopilot.js";
 import { LessonStore } from "../src/lessons.js";
 import { readFileSync } from "node:fs";
 import { LabeledEmailSchema } from "../src/schemas.js";
+import { Task1Client, Task1UnavailableError } from "../src/task1Client.js";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const email = (body: string, subject = "Question") => ({
   id: "1", from: "customer@example.com", subject, body,
@@ -61,6 +64,43 @@ describe("inbox agent", () => {
     expect(created.length).toBeGreaterThan(0);
     expect(lessons.revert(created[0]!.id)).toBe(true);
     expect(lessons.active()).toHaveLength(0);
+  });
+
+  it("validates a successful Task 1 response", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      answer: "Use the Settings page.",
+      confidence: 0.82,
+      sources: [{ article_id: 1, title: "Settings", url: "https://example.com/settings", chunk_id: 4 }],
+      citations: [],
+    }), { status: 200, headers: { "content-type": "application/json" } })));
+
+    const result = await new Task1Client("http://task1:8000", "test-key").ask("settings");
+
+    expect(result.answer).toBe("Use the Settings page.");
+  });
+
+  it("fails loudly on Task 1 HTTP and schema errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 503 })));
+
+    await expect(new Task1Client("http://task1:8000").ask("settings"))
+      .rejects.toBeInstanceOf(Task1UnavailableError);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ answer: 42 }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    })));
+
+    await expect(new Task1Client("http://task1:8000").ask("settings"))
+      .rejects.toThrow("invalid ask response");
+  });
+
+  it("fails loudly when Task 1 times out", async () => {
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    })));
+
+    await expect(new Task1Client("http://task1:8000", "", 5).ask("settings"))
+      .rejects.toThrow("timed out");
   });
 
   it("normalizes edit distance", () => {
