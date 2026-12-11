@@ -11,7 +11,7 @@ from .exporter import export_docx, export_markdown, export_pdf
 from .models import Scope, ScopeDiff
 from .store import ScopeStore, diff_scopes
 
-DB_PATH = os.getenv("TASK3_DB_PATH", "/tmp/task3_scope.sqlite")
+DB_PATH = os.getenv("TASK3_DB_PATH", "/tmp/task3_meeting_to_sow.sqlite")
 EXPORT_DIR = os.getenv("TASK3_EXPORT_DIR", "/tmp/task3_exports")
 store = ScopeStore(DB_PATH)
 

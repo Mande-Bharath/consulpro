@@ -61,7 +61,7 @@ def run() -> dict[str, object]:
             "reliability": 1.0,
         }
 
-    return {"task": "task1_brain", "models": outputs}
+    return {"task": "task1_knowledge_brain", "models": outputs}
 
 
 if __name__ == "__main__":

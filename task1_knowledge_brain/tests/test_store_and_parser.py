@@ -47,6 +47,27 @@ def test_tombstones_removed_articles(tmp_path):
     assert removed is not None and removed["tombstone"] == 1
 
 
+def test_crawl_checkpoint_tracks_run_and_error(tmp_path):
+    store = ArticleStore(str(tmp_path / "brain.sqlite"))
+    run_id = store.start_freshness_run()
+
+    store.set_checkpoint("https://example.com/failed", "failed", 3, "timeout", run_id)
+
+    with store.connection() as connection:
+        row = connection.execute(
+            "SELECT run_id, status, attempts, last_error FROM crawl_checkpoint WHERE url=?",
+            ("https://example.com/failed",),
+        ).fetchone()
+
+    assert row is not None
+    assert dict(row) == {
+        "run_id": run_id,
+        "status": "failed",
+        "attempts": 3,
+        "last_error": "timeout",
+    }
+
+
 def test_parser_clean_text_and_breadcrumbs():
     html = """
     <html>

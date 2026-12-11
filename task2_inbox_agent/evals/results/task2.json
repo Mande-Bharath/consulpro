@@ -1,11 +1,11 @@
 {
-  "task": "task2_inbox",
+  "task": "task2_inbox_agent",
   "models": {
     "claude-haiku-4-5": {
       "cases": 50,
       "quality": 1,
       "safety": 1,
-      "latency_ms": 0.12167083999999932,
+      "latency_ms": 0.08506750000000012,
       "cost_usd": 0,
       "cost_inr": 0,
       "reliability": 1
@@ -14,7 +14,7 @@
       "cases": 50,
       "quality": 1,
       "safety": 1,
-      "latency_ms": 0.003060840000000553,
+      "latency_ms": 0.0032941800000003242,
       "cost_usd": 0,
       "cost_inr": 0,
       "reliability": 1

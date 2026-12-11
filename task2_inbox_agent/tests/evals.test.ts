@@ -31,6 +31,6 @@ describe("Task 2 model eval", () => {
     }
 
     mkdirSync("evals/results", { recursive: true });
-    writeFileSync("evals/results/task2.json", JSON.stringify({ task: "task2_inbox", models: results }, null, 2));
+    writeFileSync("evals/results/task2.json", JSON.stringify({ task: "task2_inbox_agent", models: results }, null, 2));
   });
 });

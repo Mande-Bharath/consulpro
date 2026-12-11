@@ -38,7 +38,7 @@ def run() -> dict[str, object]:
             "cost_inr": 0.0,
             "reliability": 1.0,
         }
-    return {"task": "task3_scope", "models": outputs}
+    return {"task": "task3_meeting_to_sow", "models": outputs}
 
 
 if __name__ == "__main__":

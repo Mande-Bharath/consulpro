@@ -1,5 +1,6 @@
 import asyncio
 import time
+from typing import Literal
 from urllib.parse import urljoin
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
@@ -9,6 +10,7 @@ import httpx
 from .images import describe_and_cache_images
 from .parser import extract_image_urls, parse_article
 from .retrieval import chunk_text, embed_text
+from .schemas import CrawlResult
 from .store import ArticleStore
 
 
@@ -84,35 +86,60 @@ class PoliteCrawler:
         except httpx.HTTPError:
             return True
 
-    async def run(self) -> dict[str, int]:
+    async def run(self, *, force: bool = False) -> CrawlResult:
+        """Run an incremental crawl and persist partial progress for a later resume."""
+        del force
         headers = {"User-Agent": self.user_agent}
         run_id = self.store.start_freshness_run()
         async with httpx.AsyncClient(headers=headers, timeout=20.0, follow_redirects=True) as client:
-            urls = await self.read_sitemap(client)
+            try:
+                urls = await self.read_sitemap(client)
+            except (httpx.HTTPError, ElementTree.ParseError, RuntimeError) as error:
+                self.store.finish_freshness_run(
+                    run_id,
+                    added=0,
+                    updated=0,
+                    removed=0,
+                    failed=1,
+                    status="failed",
+                    error=str(error),
+                )
+                return CrawlResult(run_id=run_id, status="failed", failed=1)
             base = urls[0] if urls else self.sitemap_url
             if not await self.allowed_by_robots(client, base):
                 self.store.finish_freshness_run(run_id, added=0, updated=0, removed=0, failed=0, status="blocked")
-                return {"added": 0, "updated": 0, "removed": 0, "failed": 0, "blocked": 1}
+                return CrawlResult(run_id=run_id, status="blocked", blocked=1)
 
-            tasks = [self._fetch_article(client, url) for url in urls]
+            tasks = [self._fetch_article(client, url, run_id) for url in urls]
             results = await asyncio.gather(*tasks)
             counts = {"added": 0, "updated": 0, "unchanged": 0, "removed": 0, "failed": 0}
             for result in results:
                 counts[result] += 1
 
             counts["removed"] = self.store.tombstone_missing(set(urls))
+            status: Literal["completed", "partial"] = (
+                "partial" if counts["failed"] else "completed"
+            )
             self.store.finish_freshness_run(
                 run_id,
                 added=counts["added"],
                 updated=counts["updated"],
                 removed=counts["removed"],
                 failed=counts["failed"],
-                status="completed",
+                status=status,
             )
-            return counts
+            return CrawlResult(
+                run_id=run_id,
+                status=status,
+                added=counts["added"],
+                updated=counts["updated"],
+                removed=counts["removed"],
+                failed=counts["failed"],
+                unchanged=counts["unchanged"],
+            )
 
-    async def _fetch_article(self, client: httpx.AsyncClient, url: str) -> str:
-        self.store.set_checkpoint(url, "pending", 1)
+    async def _fetch_article(self, client: httpx.AsyncClient, url: str, run_id: int) -> str:
+        self.store.set_checkpoint(url, "pending", 1, run_id=run_id)
         try:
             response = await self._get(client, url)
             title, category, folder, clean_text, last_modified = parse_article(response.text, url)
@@ -133,9 +160,9 @@ class PoliteCrawler:
                 article_id,
                 extract_image_urls(response.text, url),
             )
-            self.store.set_checkpoint(url, "done", 1)
+            self.store.set_checkpoint(url, "done", 1, run_id=run_id)
             return change_type
         except (httpx.HTTPError, ValueError, RuntimeError) as error:
             attempts = 1
-            self.store.set_checkpoint(url, "failed", attempts, str(error))
+            self.store.set_checkpoint(url, "failed", attempts, str(error), run_id=run_id)
             return "failed"

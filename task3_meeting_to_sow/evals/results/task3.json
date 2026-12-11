@@ -1,5 +1,5 @@
 {
-  "task": "task3_scope",
+  "task": "task3_meeting_to_sow",
   "models": {
     "claude-haiku-4-5": {
       "cases": 20,

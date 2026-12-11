@@ -2,13 +2,20 @@ import os
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field
 
 from .crawler import PoliteCrawler
 from .retrieval import HybridRetriever
+from .schemas import (
+    AskRequest,
+    CrawlRequest,
+    CrawlResult,
+    ExpertAnswerRequest,
+    FeedbackRequest,
+    SearchRequest,
+)
 from .store import ArticleStore
 
-DB_PATH = os.getenv("TASK1_DB_PATH", "/tmp/task1_brain.sqlite")
+DB_PATH = os.getenv("TASK1_DB_PATH", "/tmp/task1_knowledge_brain.sqlite")
 SITEMAP_URL = os.getenv(
     "TASK1_SITEMAP_URL",
     "https://support.brilliantdirectories.com/support/sitemap.xml",
@@ -16,25 +23,6 @@ SITEMAP_URL = os.getenv(
 store = ArticleStore(DB_PATH)
 retriever = HybridRetriever(store)
 
-
-class SearchRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=2000)
-    limit: int = Field(default=5, ge=1, le=20)
-
-
-class AskRequest(SearchRequest):
-    pass
-
-
-class ExpertAnswerRequest(BaseModel):
-    answer: str = Field(min_length=1, max_length=10000)
-    author: str = Field(min_length=1, max_length=200)
-
-
-class FeedbackRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    rating: int = Field(ge=-1, le=1)
-    comment: str | None = Field(default=None, max_length=5000)
 
 
 def require_api_key(x_api_key: str | None = Header(default=None)) -> None:
@@ -55,15 +43,15 @@ def health() -> dict[str, str]:
     return {"status": "ok", "database": "connected"}
 
 
-@app.post("/crawl", dependencies=[Depends(require_api_key)])
-async def crawl() -> dict[str, int]:
+@app.post("/crawl", dependencies=[Depends(require_api_key)], response_model=CrawlResult)
+async def crawl(request: CrawlRequest) -> CrawlResult:
     crawler = PoliteCrawler(
         store,
         sitemap_url=SITEMAP_URL,
         requests_per_second=float(os.getenv("TASK1_CRAWL_RATE", "1")),
         concurrency=int(os.getenv("TASK1_CRAWL_CONCURRENCY", "2")),
     )
-    return await crawler.run()
+    return await crawler.run(force=request.force)
 
 
 @app.get("/freshness", dependencies=[Depends(require_api_key)])

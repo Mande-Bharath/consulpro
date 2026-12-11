@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS crawl_checkpoint (
     status TEXT NOT NULL,
     attempts INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
+    run_id INTEGER,
+    next_retry_at TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS freshness_runs (
@@ -30,7 +32,8 @@ CREATE TABLE IF NOT EXISTS freshness_runs (
     updated INTEGER NOT NULL DEFAULT 0,
     removed INTEGER NOT NULL DEFAULT 0,
     failed INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL
+    status TEXT NOT NULL,
+    error TEXT
 );
 CREATE TABLE IF NOT EXISTS chunks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,11 +89,31 @@ class ArticleStore:
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(db_path) as connection:
             connection.executescript(SCHEMA)
+        self.ensure_checkpoint_run_id()
 
     def connection(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.db_path)
         connection.row_factory = sqlite3.Row
         return connection
+
+    def ensure_checkpoint_run_id(self) -> None:
+        """Add run tracking without rebuilding an existing SQLite database."""
+        with self.connection() as connection:
+            columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(crawl_checkpoint)").fetchall()
+            }
+            if "run_id" not in columns:
+                connection.execute("ALTER TABLE crawl_checkpoint ADD COLUMN run_id INTEGER")
+            if "next_retry_at" not in columns:
+                connection.execute("ALTER TABLE crawl_checkpoint ADD COLUMN next_retry_at TEXT")
+
+            run_columns = {
+                str(row["name"])
+                for row in connection.execute("PRAGMA table_info(freshness_runs)").fetchall()
+            }
+            if "error" not in run_columns:
+                connection.execute("ALTER TABLE freshness_runs ADD COLUMN error TEXT")
 
     def upsert_article(
         self,
@@ -129,19 +152,27 @@ class ArticleStore:
             )
         return change_type
 
-    def set_checkpoint(self, url: str, status: str, attempts: int = 0, error: str | None = None) -> None:
+    def set_checkpoint(
+        self,
+        url: str,
+        status: str,
+        attempts: int = 0,
+        error: str | None = None,
+        run_id: int | None = None,
+    ) -> None:
         with self.connection() as connection:
             connection.execute(
                 """
-                INSERT INTO crawl_checkpoint (url, status, attempts, last_error)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO crawl_checkpoint (url, status, attempts, last_error, run_id)
+                VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(url) DO UPDATE SET
                     status=excluded.status,
                     attempts=excluded.attempts,
                     last_error=excluded.last_error,
+                    run_id=excluded.run_id,
                     updated_at=CURRENT_TIMESTAMP
                 """,
-                (url, status, attempts, error),
+                (url, status, attempts, error, run_id),
             )
 
     def checkpoint_status(self, url: str) -> str | None:
@@ -291,14 +322,24 @@ class ArticleStore:
                 raise RuntimeError("SQLite did not return a freshness run id")
             return int(cursor.lastrowid)
 
-    def finish_freshness_run(self, run_id: int, *, added: int, updated: int, removed: int, failed: int, status: str) -> None:
+    def finish_freshness_run(
+        self,
+        run_id: int,
+        *,
+        added: int,
+        updated: int,
+        removed: int,
+        failed: int,
+        status: str,
+        error: str | None = None,
+    ) -> None:
         with self.connection() as connection:
             connection.execute(
                 """
                 UPDATE freshness_runs SET finished_at=CURRENT_TIMESTAMP,
-                added=?, updated=?, removed=?, failed=?, status=? WHERE id=?
+                added=?, updated=?, removed=?, failed=?, status=?, error=? WHERE id=?
                 """,
-                (added, updated, removed, failed, status, run_id),
+                (added, updated, removed, failed, status, error, run_id),
             )
 
     def freshness(self) -> list[dict[str, object]]:
