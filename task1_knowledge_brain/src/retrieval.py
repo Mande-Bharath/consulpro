@@ -1,5 +1,4 @@
 import hashlib
-import json
 import math
 import re
 
@@ -7,6 +6,11 @@ from .store import ArticleStore
 
 
 def chunk_text(text: str, size: int = 700, overlap: int = 100) -> list[str]:
+    if size < 1:
+        raise ValueError("chunk size must be at least 1")
+    if overlap < 0:
+        raise ValueError("chunk overlap cannot be negative")
+    overlap = min(overlap, size - 1)
     words = text.split()
     chunks: list[str] = []
     start = 0
@@ -53,10 +57,23 @@ class HybridRetriever:
 
         results: list[dict[str, object]] = []
         for row in rows:
-            text_lower = str(row["text"]).lower()
+            article_id = int(row["article_id"])
+            with self.store.connection() as image_connection:
+                image_rows = image_connection.execute(
+                    """
+                    SELECT source_url, description, position
+                    FROM images
+                    WHERE article_id = ? AND description IS NOT NULL
+                    ORDER BY position
+                    """,
+                    (article_id,),
+                ).fetchall()
+            image_descriptions = [str(image["description"]) for image in image_rows]
+            searchable_text = " ".join([str(row["text"]), *image_descriptions])
+            text_lower = searchable_text.lower()
             keyword_hits = sum(text_lower.count(term) for term in terms)
             keyword_score = min(keyword_hits / max(len(terms), 1), 1.0)
-            vector = json.loads(str(row["embedding"]))
+            vector = embed_text(searchable_text)
             vector_score = max(0.0, cosine(query_vector, vector))
             score = 0.55 * keyword_score + 0.45 * vector_score
             if score > 0:
@@ -69,6 +86,14 @@ class HybridRetriever:
                         "url": str(row["url"]),
                         "category": row["category"],
                         "folder": row["folder"],
+                        "image_refs": [
+                            {
+                                "source_url": str(image["source_url"]),
+                                "position": int(image["position"]),
+                                "description": str(image["description"]),
+                            }
+                            for image in image_rows
+                        ],
                         "score": round(score, 4),
                         "keyword_score": round(keyword_score, 4),
                         "vector_score": round(vector_score, 4),

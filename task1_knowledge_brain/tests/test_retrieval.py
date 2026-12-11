@@ -34,6 +34,45 @@ def test_hybrid_search_and_tombstone(tmp_path):
     assert results[0]["keyword_score"] > 0
 
 
+def test_image_description_is_searchable_and_cached(tmp_path):
+    from src.store import ArticleStore
+
+    local_store = ArticleStore(str(tmp_path / "images.sqlite"))
+    local_store.upsert_article(
+        url="https://example.com/domain",
+        title="Domain settings",
+        clean_text="Open the Domains section.",
+        category="Settings",
+        folder="Domains",
+        last_modified=None,
+    )
+    article_id = local_store.get_article_id("https://example.com/domain")
+    local_store.replace_chunks(article_id, [("Open the Domains section.", embed_text("Open the Domains section."))])
+
+    is_new = local_store.cache_image_description(
+        article_id=article_id,
+        source_url="https://example.com/domain-screen.png",
+        image_hash="hash-one",
+        position=1,
+        description="Screenshot shows an Enabled toggle and selected domain example.com.",
+    )
+    cached = local_store.cache_image_description(
+        article_id=article_id,
+        source_url="https://example.com/duplicate-screen.png",
+        image_hash="hash-one",
+        position=2,
+        description="replacement should not be used",
+    )
+
+    results = HybridRetriever(local_store).search("selected domain Enabled toggle", limit=5)
+
+    assert is_new is True
+    assert cached is False
+    assert results
+    assert results[0]["image_refs"]
+    assert "Enabled toggle" in str(results[0]["image_refs"][0]["description"])
+
+
 def test_removed_article_not_in_search(tmp_path):
     from src.store import ArticleStore
 
