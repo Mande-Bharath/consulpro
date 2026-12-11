@@ -29,9 +29,9 @@ make typecheck
 
 ## Layout
 
-- `task1_brain/`: async Python/FastAPI crawler, SQLite retrieval store, citations, feedback, and expert queue.
-- `task2_inbox/`: strict TypeScript email classifier, Task 1 HTTP client, drafts, outcomes, and lessons.
-- `task3_scope/`: Python transcript-to-scope pipeline, Task 1 product-fit lookup, approval, and exports.
+- `task1_knowledge_brain/`: async Python/FastAPI crawler, SQLite retrieval store, citations, feedback, and expert queue.
+- `task2_inbox_agent/`: strict TypeScript email classifier, Task 1 HTTP client, drafts, outcomes, and lessons.
+- `task3_meeting_to_sow/`: Python transcript-to-scope pipeline, Task 1 product-fit lookup, approval, and exports.
 - `config/models.yaml`: configured Claude model names and task routing.
 - `docs/ROADMAP.md`: original four-day milestone outline.
 

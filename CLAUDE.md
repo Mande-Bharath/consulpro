@@ -12,9 +12,9 @@ Build one configurable system for software and service businesses:
 
 ## Repository boundaries
 
-- `task1_brain/`: Python, async, FastAPI knowledge brain. It owns crawling, storage, retrieval, feedback, and human expert tasks.
-- `task2_inbox/`: strict TypeScript on Node.js, with Next.js only for UI. It calls Task 1 through a generated HTTP client only.
-- `task3_scope/`: Python multi-agent meeting team. It calls Task 1 through a generated HTTP client only.
+- `task1_knowledge_brain/`: Python, async, FastAPI knowledge brain. It owns crawling, storage, retrieval, feedback, and human expert tasks.
+- `task2_inbox_agent/`: strict TypeScript on Node.js, with Next.js only for UI. It calls Task 1 through a generated HTTP client only.
+- `task3_meeting_to_sow/`: Python multi-agent meeting team. It calls Task 1 through a generated HTTP client only.
 
 Never import code from another task.
 
