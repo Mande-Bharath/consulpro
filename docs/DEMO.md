@@ -39,7 +39,7 @@
 ## 5:00–7:30 — Scope Agent
 
 1. Open `http://localhost:8001/ui`.
-2. Paste `task3_meeting_to_sow/data/transcripts/t1_first_meeting.txt` and submit.
+2. Paste `task3_scope/data/transcripts/t1_first_meeting.txt` and submit.
 3. Show requirements with speaker/timestamp quotes, product-fit results, estimates, assumptions, risks, and the draft proposal.
 4. Run the same transcript again to show a new version. Then submit this follow-up transcript through `POST /process` using the same `client` or explicit `scope_key` to show removed and out-of-scope work:
 

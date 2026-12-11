@@ -3,15 +3,24 @@ import { classifyEmail } from "../src/classifier.js";
 import { Autopilot } from "../src/autopilot.js";
 import { LessonStore } from "../src/lessons.js";
 import { readFileSync } from "node:fs";
+import { LabeledEmailSchema } from "../src/schemas.js";
 
 const email = (body: string, subject = "Question") => ({
   id: "1", from: "customer@example.com", subject, body,
 });
 
 describe("inbox agent", () => {
-  it("contains 50 labeled emails", () => {
-    const emails = JSON.parse(readFileSync("data/emails/emails.json", "utf8")) as unknown[];
-    expect(emails).toHaveLength(50);
+  it("contains 50 valid labeled emails with at least 90% classification accuracy", () => {
+    const raw = JSON.parse(readFileSync("data/emails/emails.json", "utf8")) as unknown[];
+    expect(raw).toHaveLength(50);
+
+    const emails = raw.map((item) => LabeledEmailSchema.parse(item));
+    const mistakes = emails.filter(
+      (item) => classifyEmail(item).kind !== item.expectedKind,
+    );
+    const accuracy = (emails.length - mistakes.length) / emails.length;
+
+    expect(accuracy).toBeGreaterThanOrEqual(0.9);
   });
 
   it("classifies how-to email", () => {

@@ -5,7 +5,7 @@
       "cases": 50,
       "quality": 1,
       "safety": 1,
-      "latency_ms": 0.08506750000000012,
+      "latency_ms": 0.05448500000000081,
       "cost_usd": 0,
       "cost_inr": 0,
       "reliability": 1
@@ -14,7 +14,7 @@
       "cases": 50,
       "quality": 1,
       "safety": 1,
-      "latency_ms": 0.0032941800000003242,
+      "latency_ms": 0.0039341799999999694,
       "cost_usd": 0,
       "cost_inr": 0,
       "reliability": 1

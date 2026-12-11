@@ -23,3 +23,10 @@ export const ClassificationSchema = z.object({
 export type Email = z.infer<typeof EmailSchema>;
 export type EmailKind = z.infer<typeof EmailKind>;
 export type Classification = z.infer<typeof ClassificationSchema>;
+
+export const LabeledEmailSchema = EmailSchema.extend({
+  expectedKind: EmailKind,
+  keyFacts: z.array(z.string().max(200)).max(20).optional(),
+});
+
+export type LabeledEmail = z.infer<typeof LabeledEmailSchema>;
