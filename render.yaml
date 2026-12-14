@@ -86,4 +86,4 @@ services:
       - key: PORT
         value: 3000
       - key: TASK2_BASE_URL
-        sync: false
+        value: http://consulpro-inbox-agent:3000
