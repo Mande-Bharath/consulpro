@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFileSync } from "node:fs";
 import { Autopilot } from "./autopilot.js";
 import { LessonStore } from "./lessons.js";
 import { OutcomeStore, FollowUpStore } from "./outcomes.js";
@@ -79,6 +80,15 @@ export const server = createServer(async (request, response) => {
     }
     if (request.method === "GET" && url.pathname === "/api/follow-ups") {
       send(response, 200, followUps.all());
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/api/fixtures/labeled-emails") {
+      const data = readFileSync(new URL("../fixtures/labeled-emails.json", import.meta.url));
+      send(response, 200, JSON.parse(data.toString("utf8")));
+      return;
+    }
+    if (request.method === "GET" && url.pathname === "/api/emails") {
+      send(response, 200, JSON.parse(readFileSync("data/emails/emails.json", "utf8")));
       return;
     }
     send(response, 404, { error: "Not found" });

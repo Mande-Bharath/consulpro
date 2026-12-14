@@ -35,4 +35,4 @@ make typecheck
 - `config/models.yaml`: configured Claude model names and task routing.
 - `docs/ROADMAP.md`: original four-day milestone outline.
 
-See `DESIGN.md`, `EVALS.md`, and `docs/DEMO.md` for design choices, evaluation limitations, and the walkthrough.
+See `DESIGN.md`, `EVALS.md`, `DEPLOYMENT.md`, and `docs/DEMO.md` for deployment, design choices, evaluation limitations, and the walkthrough.

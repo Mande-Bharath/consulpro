@@ -1,4 +1,4 @@
-.PHONY: up down test lint typecheck
+.PHONY: up down test lint typecheck deploy logs
 
 up:
 	docker compose up --build
@@ -20,3 +20,10 @@ typecheck:
 	docker compose run --rm task1 mypy src
 	docker compose run --rm task2 npm run typecheck
 	docker compose run --rm task3 mypy src
+
+deploy:
+	docker compose pull
+	docker compose up -d --build --remove-orphans
+
+logs:
+	docker compose logs -f

@@ -8,42 +8,98 @@ services:
       TASK1_DB_PATH: /data/task1_knowledge_brain.sqlite
       TASK1_CRAWL_RATE: ${TASK1_CRAWL_RATE:-1.0}
       TASK1_CRAWL_CONCURRENCY: ${TASK1_CRAWL_CONCURRENCY:-2}
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     volumes:
       - task1_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
 
   task2:
     build:
       context: ./task2_inbox_agent
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      TASK1_BASE_URL: ${TASK1_BASE_URL:-http://task1:8000}
+      TASK1_BASE_URL: http://task1:8000
       TASK1_API_KEY: ${TASK1_API_KEY:-replace-me-for-local-development}
       TASK2_PORT: 3000
       TASK2_AUTOPILOT_EDIT_THRESHOLD: ${TASK2_AUTOPILOT_EDIT_THRESHOLD:-0.05}
       TASK2_AUTOPILOT_MIN_CONSECUTIVE: ${TASK2_AUTOPILOT_MIN_CONSECUTIVE:-20}
-    ports:
-      - "3000:3000"
+    expose:
+      - "3000"
     depends_on:
-      - task1
+      task1:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/emails').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  task2_ui:
+    build:
+      context: ./task2_inbox_agent/ui
+    environment:
+      TASK2_BASE_URL: http://task2:3000
+      PORT: 3000
+    ports:
+      - "3001:3000"
+    depends_on:
+      task2:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
 
   task3:
     build:
       context: ./task3_meeting_to_sow
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      TASK1_BASE_URL: ${TASK1_BASE_URL:-http://task1:8000}
+      TASK1_BASE_URL: http://task1:8000
       TASK1_API_KEY: ${TASK1_API_KEY:-replace-me-for-local-development}
       TASK3_DB_PATH: /data/task3_meeting_to_sow.sqlite
       TASK3_EXPORT_DIR: /data/exports
-    ports:
-      - "8001:8001"
+    expose:
+      - "8001"
     depends_on:
-      - task1
+      task1:
+        condition: service_healthy
     volumes:
       - task3_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  proxy:
+    image: caddy:2.10-alpine
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      task2_ui:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   task1_data:
   task3_data:
+  caddy_data:
+  caddy_config:
