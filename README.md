@@ -2,14 +2,18 @@
 
 A local capstone prototype for three software-business workflows: a help-center Knowledge Brain, an email drafting Inbox Agent, and a meeting-to-scope Proposal Agent.
 
-## Live Demo (Render)
+## Live Deployments (Render)
 
-- [AI Consultant workspace](https://consulpro-ui.onrender.com/)
-- [Knowledge Brain API docs](https://consulpro-knowledge-brain.onrender.com/docs)
-- [Inbox Agent API](https://consulpro-inbox-agent.onrender.com/api/emails)
-- [Scope Agent UI](https://consulpro-scope-agent.onrender.com/ui) · [API docs](https://consulpro-scope-agent.onrender.com/docs)
+| Service | Live link | What it provides |
+| --- | --- | --- |
+| AI Consultant workspace | [Open demo](https://consulpro-ui.onrender.com/) | Browser-based simulation of the three workflows; it is not connected to the agent APIs below. |
+| Knowledge Brain | [Chat UI](https://consulpro-knowledge-brain.onrender.com/chat) · [Expert queue](https://consulpro-knowledge-brain.onrender.com/expert-ui) · [API docs](https://consulpro-knowledge-brain.onrender.com/docs) | Knowledge search, Q&A, and expert review. |
+| Inbox Agent | [Inbox UI](https://consulpro-inbox-agent.onrender.com/) · [Lessons UI](https://consulpro-inbox-agent.onrender.com/lessons) · [Email sample API](https://consulpro-inbox-agent.onrender.com/api/emails) | Inbox and learned lessons; the API link returns sample email data. |
+| Scope Agent | [Scope UI](https://consulpro-scope-agent.onrender.com/ui) · [API docs](https://consulpro-scope-agent.onrender.com/docs) | Meeting transcript to proposal workflow and API. |
 
-Render free services may take about a minute to wake after inactivity. Their local files are temporary, so database and generated-file changes may be lost after a restart or redeploy.
+These services use Render's free tier and may take about a minute to wake after
+inactivity. Local files are temporary, so database and generated-file changes
+may be lost after a restart or redeploy.
 
 ## Run
 
