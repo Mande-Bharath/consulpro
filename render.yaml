@@ -30,7 +30,7 @@ services:
       - key: PORT
         value: 10000
       - key: TASK1_BASE_URL
-        value: http://consulpro-knowledge-brain:10000
+        value: https://consulpro-knowledge-brain.onrender.com
       - key: TASK1_API_KEY
         fromService:
           type: web
@@ -52,7 +52,7 @@ services:
       - key: PORT
         value: 10000
       - key: TASK1_BASE_URL
-        value: http://consulpro-knowledge-brain:10000
+        value: https://consulpro-knowledge-brain.onrender.com
       - key: TASK1_API_KEY
         fromService:
           type: web
@@ -74,4 +74,4 @@ services:
       - key: PORT
         value: 10000
       - key: TASK2_BASE_URL
-        value: http://consulpro-inbox-agent:10000
+        value: https://consulpro-inbox-agent.onrender.com

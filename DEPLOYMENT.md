@@ -12,7 +12,9 @@ Blueprint and use the repository's root `render.yaml`.
 The `ANTHROPIC_API_KEY` is optional and is not required for deployment. Add it
 to the Knowledge Brain service's environment in the Render Dashboard only if
 live Claude vision calls are needed. The Blueprint generates `TASK1_API_KEY`
-and wires it to the dependent services.
+and wires it to the dependent services. The services use their public HTTPS
+addresses to communicate because free web services cannot receive private
+network requests.
 
 Free web services spin down after 15 minutes without inbound traffic and can
 take about a minute to start again. Their filesystems are ephemeral: SQLite
