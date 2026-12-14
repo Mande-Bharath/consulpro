@@ -1,0 +1,79 @@
+services:
+  - type: web
+    name: consulpro-knowledge-brain
+    runtime: docker
+    dockerfilePath: ./task1_knowledge_brain/Dockerfile
+    dockerContext: ./task1_knowledge_brain
+    healthCheckPath: /health
+    plan: starter
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TASK1_API_KEY
+        generateValue: true
+      - key: TASK1_DB_PATH
+        value: /data/task1_knowledge_brain.sqlite
+      - key: TASK1_CRAWL_RATE
+        value: 1.0
+      - key: TASK1_CRAWL_CONCURRENCY
+        value: 2
+    disk:
+      name: task1-data
+      mountPath: /data
+      sizeGB: 1
+
+  - type: web
+    name: consulpro-inbox-agent
+    runtime: docker
+    dockerfilePath: ./task2_inbox_agent/Dockerfile
+    dockerContext: ./task2_inbox_agent
+    plan: starter
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TASK2_PORT
+        value: 3000
+      - key: TASK1_BASE_URL
+        sync: false
+      - key: TASK1_API_KEY
+        sync: false
+      - key: TASK2_AUTOPILOT_EDIT_THRESHOLD
+        value: 0.05
+      - key: TASK2_AUTOPILOT_MIN_CONSECUTIVE
+        value: 20
+
+  - type: web
+    name: consulpro-scope-agent
+    runtime: docker
+    dockerfilePath: ./task3_meeting_to_sow/Dockerfile
+    dockerContext: ./task3_meeting_to_sow
+    healthCheckPath: /health
+    plan: starter
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: TASK1_BASE_URL
+        sync: false
+      - key: TASK1_API_KEY
+        sync: false
+      - key: TASK3_DB_PATH
+        value: /data/task3_meeting_to_sow.sqlite
+      - key: TASK3_EXPORT_DIR
+        value: /data/exports
+    disk:
+      name: task3-data
+      mountPath: /data
+      sizeGB: 1
+
+  - type: web
+    name: consulpro-ui
+    runtime: docker
+    dockerfilePath: ./task2_inbox_agent/ui/Dockerfile
+    dockerContext: ./task2_inbox_agent/ui
+    plan: starter
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: TASK2_BASE_URL
+        sync: false
