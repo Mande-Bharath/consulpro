@@ -10,7 +10,7 @@ services:
       - key: TASK1_API_KEY
         generateValue: true
       - key: PORT
-        value: 8000
+        value: 10000
       - key: TASK1_DB_PATH
         value: /tmp/task1_knowledge_brain.sqlite
       - key: TASK1_CRAWL_RATE
@@ -28,9 +28,9 @@ services:
       - key: TASK2_PORT
         value: 3000
       - key: PORT
-        value: 3000
+        value: 10000
       - key: TASK1_BASE_URL
-        value: http://consulpro-knowledge-brain:8000
+        value: http://consulpro-knowledge-brain:10000
       - key: TASK1_API_KEY
         fromService:
           type: web
@@ -50,9 +50,9 @@ services:
     plan: free
     envVars:
       - key: PORT
-        value: 8001
+        value: 10000
       - key: TASK1_BASE_URL
-        value: http://consulpro-knowledge-brain:8000
+        value: http://consulpro-knowledge-brain:10000
       - key: TASK1_API_KEY
         fromService:
           type: web
@@ -72,6 +72,6 @@ services:
     healthCheckPath: /
     envVars:
       - key: PORT
-        value: 3000
+        value: 10000
       - key: TASK2_BASE_URL
-        value: http://consulpro-inbox-agent:3000
+        value: http://consulpro-inbox-agent:10000
