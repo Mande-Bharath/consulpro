@@ -2,6 +2,15 @@
 
 A local capstone prototype for three software-business workflows: a help-center Knowledge Brain, an email drafting Inbox Agent, and a meeting-to-scope Proposal Agent.
 
+## Live Demo (Render)
+
+- [AI Consultant workspace](https://consulpro-ui.onrender.com/)
+- [Knowledge Brain API docs](https://consulpro-knowledge-brain.onrender.com/docs)
+- [Inbox Agent API](https://consulpro-inbox-agent.onrender.com/api/emails)
+- [Scope Agent UI](https://consulpro-scope-agent.onrender.com/ui) · [API docs](https://consulpro-scope-agent.onrender.com/docs)
+
+Render free services may take about a minute to wake after inactivity. Their local files are temporary, so database and generated-file changes may be lost after a restart or redeploy.
+
 ## Run
 
 Requires Docker Compose. Optional live vision calls need an Anthropic API key.
