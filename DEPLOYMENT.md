@@ -9,10 +9,10 @@ compute plan. Connect the GitHub repository
 [`Mande-Bharath/consulpro`](https://github.com/Mande-Bharath/consulpro) as a
 Blueprint and use the repository's root `render.yaml`.
 
-Set `ANTHROPIC_API_KEY` when prompted during Blueprint creation if live Claude
-calls are needed. The key is configured once on the Knowledge Brain service and
-shared with the Inbox Agent and Scope Agent through Render's private network.
-The Blueprint generates `TASK1_API_KEY` and wires it to the dependent services.
+The `ANTHROPIC_API_KEY` is optional and is not required for deployment. Add it
+to the Knowledge Brain service's environment in the Render Dashboard only if
+live Claude vision calls are needed. The Blueprint generates `TASK1_API_KEY`
+and wires it to the dependent services.
 
 Free web services spin down after 15 minutes without inbound traffic and can
 take about a minute to start again. Their filesystems are ephemeral: SQLite

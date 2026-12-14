@@ -7,8 +7,6 @@ services:
     healthCheckPath: /health
     plan: free
     envVars:
-      - key: ANTHROPIC_API_KEY
-        sync: false
       - key: TASK1_API_KEY
         generateValue: true
       - key: PORT
@@ -38,11 +36,6 @@ services:
           type: web
           name: consulpro-knowledge-brain
           envVarKey: TASK1_API_KEY
-      - key: ANTHROPIC_API_KEY
-        fromService:
-          type: web
-          name: consulpro-knowledge-brain
-          envVarKey: ANTHROPIC_API_KEY
       - key: TASK2_AUTOPILOT_EDIT_THRESHOLD
         value: 0.05
       - key: TASK2_AUTOPILOT_MIN_CONSECUTIVE
@@ -65,11 +58,6 @@ services:
           type: web
           name: consulpro-knowledge-brain
           envVarKey: TASK1_API_KEY
-      - key: ANTHROPIC_API_KEY
-        fromService:
-          type: web
-          name: consulpro-knowledge-brain
-          envVarKey: ANTHROPIC_API_KEY
       - key: TASK3_DB_PATH
         value: /tmp/task3_meeting_to_sow.sqlite
       - key: TASK3_EXPORT_DIR
